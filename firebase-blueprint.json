@@ -1,0 +1,237 @@
+{
+  "entities": {
+    "Company": {
+      "title": "Company",
+      "description": "Public business profile for a registered Indian SME or demo company (no private phone/email PII).",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "ownerName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "city": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "state": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "industry": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "size": { "type": "string", "enum": ["micro", "small", "medium"] },
+        "description": { "type": "string", "minLength": 0, "maxLength": 1000 },
+        "capabilities": { "type": "array", "description": "Items the business supplies or produces (max 10)." },
+        "needs": { "type": "array", "description": "Items the business buys or needs (max 10)." },
+        "roles": { "type": "array", "description": "Marketplace roles: buyer, seller, collaborator." },
+        "minOrderQty": { "type": "number" },
+        "regionsServed": { "type": "array", "description": "Delivery regions served (max 20)." },
+        "certifications": { "type": "array", "description": "Certifications held (max 15)." },
+        "yearsActive": { "type": "number" },
+        "registrationNumber": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "verified": { "type": "boolean" },
+        "demo": { "type": "boolean" },
+        "profileCompleteness": { "type": "number" },
+        "responseRate": { "type": "number" },
+        "reportCount": { "type": "number" },
+        "status": { "type": "string", "enum": ["active", "pending", "hidden"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "ownerUid",
+        "name",
+        "city",
+        "state",
+        "industry",
+        "size",
+        "capabilities",
+        "needs",
+        "roles",
+        "minOrderQty",
+        "regionsServed",
+        "certifications",
+        "yearsActive",
+        "verified",
+        "demo",
+        "profileCompleteness",
+        "responseRate",
+        "reportCount",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CompanyPrivateContact": {
+      "title": "CompanyPrivateContact",
+      "description": "Private owner contact info (phone/email) isolated from public company reads.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactPhone": { "type": "string", "minLength": 0, "maxLength": 25 },
+        "contactEmail": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerUid", "ownerName", "updatedAt"]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user account profile linked to their shop (readable/writable only by the user).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "email": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "companyId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "email", "companyId", "createdAt"]
+    },
+    "Report": {
+      "title": "Report",
+      "description": "Moderation report filed against a company (one per signed-in user per company; 3 reports mark company pending).",
+      "type": "object",
+      "properties": {
+        "companyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "reporterUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "reason": { "type": "string", "minLength": 3, "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["companyId", "reporterUid", "reason", "createdAt"]
+    },
+    "ConnectionRequest": {
+      "title": "ConnectionRequest",
+      "description": "B2B introduction request between two companies with match reasons and pipeline status.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromCompanyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "toCompanyId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fromOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toOwnerUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromCompanyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "toCompanyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "fromCity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "toCity": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "score": { "type": "number" },
+        "direction": { "type": "string", "enum": ["need", "offer"] },
+        "introduction": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "matchReasons": { "type": "array", "description": "Matched reason strings (max 8)." },
+        "status": { "type": "string", "enum": ["requested", "in_discussion", "closed", "declined"] },
+        "messages": { "type": "array", "description": "Discussion follow-ups (max 30)." },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "id",
+        "fromCompanyId",
+        "toCompanyId",
+        "fromOwnerUid",
+        "toOwnerUid",
+        "fromCompanyName",
+        "toCompanyName",
+        "fromCity",
+        "toCity",
+        "score",
+        "direction",
+        "introduction",
+        "matchReasons",
+        "status",
+        "messages",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SharedContact": {
+      "title": "SharedContact",
+      "description": "Contact details shared between two companies only after a connection request is accepted.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "ownerName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "contactPhone": { "type": "string", "minLength": 0, "maxLength": 25 },
+        "contactEmail": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "companyName", "ownerName", "updatedAt"]
+    },
+    "NewsletterSubscriber": {
+      "title": "NewsletterSubscriber",
+      "description": "Newsletter subscription email keyed by deterministic email hash to prevent duplicates.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "ContactMessage": {
+      "title": "ContactMessage",
+      "description": "Public contact or problem-report form inquiry stored in Firestore.",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "minLength": 2, "maxLength": 100 },
+        "email": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$"
+        },
+        "company": { "type": "string", "minLength": 0, "maxLength": 120 },
+        "message": { "type": "string", "minLength": 5, "maxLength": 2000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["name", "email", "message", "createdAt"]
+    },
+    "DemoSeedSentinel": {
+      "title": "DemoSeedSentinel",
+      "description": "One-time sentinel confirming the 120 demo companies were seeded.",
+      "type": "object",
+      "properties": {
+        "seededBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "count": { "type": "number" },
+        "seededAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["seededBy", "count", "seededAt"]
+    }
+  },
+  "firestore": {
+    "/companies/{companyId}": {
+      "schema": { "$ref": "#/entities/Company" },
+      "description": "Public company profiles (active profiles readable by anyone; private phone/email excluded)."
+    },
+    "/companies/{companyId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/CompanyPrivateContact" },
+      "description": "Private phone and email for a shop, readable and writable only by its owner."
+    },
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user account profiles linked to their shop."
+    },
+    "/reports/{reportId}": {
+      "schema": { "$ref": "#/entities/Report" },
+      "description": "Top-level company reports keyed by {companyId}__{reporterUid} to enforce one report per user per company."
+    },
+    "/connectionRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/ConnectionRequest" },
+      "description": "Connection requests visible only to the sender and receiver company owners."
+    },
+    "/connectionRequests/{requestId}/sharedContacts/{contactUid}": {
+      "schema": { "$ref": "#/entities/SharedContact" },
+      "description": "Private contact details exchanged only when status is in_discussion or closed."
+    },
+    "/newsletterSubscribers/{subscriberId}": {
+      "schema": { "$ref": "#/entities/NewsletterSubscriber" },
+      "description": "Write-only newsletter subscriptions keyed by lowercase email hash to block duplicates."
+    },
+    "/contactMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ContactMessage" },
+      "description": "Write-only contact and support problem-report submissions from visitors."
+    },
+    "/meta/{docId}": {
+      "schema": { "$ref": "#/entities/DemoSeedSentinel" },
+      "description": "One-time demo seed sentinel."
+    }
+  }
+}

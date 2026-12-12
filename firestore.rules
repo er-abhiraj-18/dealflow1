@@ -1,0 +1,378 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.size() >= 5 && email.size() <= 120 && email.matches('^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.uid is string;
+    }
+
+    function isValidCompany(data) {
+      return data.keys().hasAll([
+          'id', 'ownerUid', 'name', 'city', 'state', 'industry', 'size',
+          'description', 'capabilities', 'needs', 'roles', 'minOrderQty',
+          'regionsServed', 'certifications', 'yearsActive', 'registrationNumber',
+          'verified', 'demo', 'profileCompleteness', 'responseRate',
+          'reportCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'ownerUid', 'name', 'ownerName', 'city', 'state', 'industry', 'size',
+          'description', 'capabilities', 'needs', 'roles', 'minOrderQty',
+          'regionsServed', 'certifications', 'yearsActive', 'registrationNumber',
+          'verified', 'demo', 'profileCompleteness', 'responseRate',
+          'reportCount', 'status', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 120
+        && (!('ownerName' in data) || (data.ownerName is string && data.ownerName.size() <= 80))
+        && data.city is string && data.city.size() >= 2 && data.city.size() <= 80
+        && data.state is string && data.state.size() >= 2 && data.state.size() <= 80
+        && data.industry is string && data.industry.size() >= 2 && data.industry.size() <= 80
+        && data.size in ['micro', 'small', 'medium']
+        && data.description is string && data.description.size() <= 1000
+        && data.capabilities is list && data.capabilities.size() <= 10
+        && (data.capabilities.size() == 0 || data.capabilities[0] is map)
+        && data.needs is list && data.needs.size() <= 10
+        && (data.needs.size() == 0 || data.needs[0] is map)
+        && data.roles is list && data.roles.size() >= 1 && data.roles.size() <= 3
+        && data.roles.hasOnly(['buyer', 'seller', 'collaborator'])
+        && data.minOrderQty is number && data.minOrderQty >= 0 && data.minOrderQty <= 100000000
+        && data.regionsServed is list && data.regionsServed.size() <= 20
+        && (data.regionsServed.size() == 0 || data.regionsServed[0] is string)
+        && data.certifications is list && data.certifications.size() <= 15
+        && (data.certifications.size() == 0 || data.certifications[0] is string)
+        && data.yearsActive is number && data.yearsActive >= 0 && data.yearsActive <= 200
+        && data.registrationNumber is string && data.registrationNumber.size() <= 40
+        && data.verified is bool
+        && data.demo is bool
+        && data.profileCompleteness is number && data.profileCompleteness >= 0 && data.profileCompleteness <= 100
+        && data.responseRate is number && data.responseRate >= 0 && data.responseRate <= 100
+        && data.reportCount is number && data.reportCount >= 0 && data.reportCount <= 1000
+        && data.status in ['active', 'pending', 'hidden']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPrivateContact(data) {
+      return data.keys().hasAll(['ownerUid', 'ownerName', 'contactPhone', 'contactEmail', 'updatedAt'])
+        && data.keys().hasOnly(['ownerUid', 'ownerName', 'contactPhone', 'contactEmail', 'updatedAt'])
+        && data.ownerUid is string && data.ownerUid.size() >= 1 && data.ownerUid.size() <= 128
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.contactPhone is string && data.contactPhone.size() <= 25
+        && data.contactEmail is string && data.contactEmail.size() <= 120
+        && (data.contactPhone.size() >= 6 || data.contactEmail.size() >= 5)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'companyId', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'companyId', 'createdAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() <= 100
+        && data.email is string && data.email.size() <= 120
+        && data.companyId is string && data.companyId.size() <= 128
+        && data.createdAt is timestamp;
+    }
+
+    function isValidReport(data) {
+      return data.keys().hasAll(['companyId', 'reporterUid', 'reason', 'createdAt'])
+        && data.keys().hasOnly(['companyId', 'reporterUid', 'reason', 'createdAt'])
+        && isValidId(data.companyId)
+        && data.reporterUid is string && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.reason is string && data.reason.size() >= 3 && data.reason.size() <= 300
+        && data.createdAt is timestamp;
+    }
+
+    function isValidConnectionRequest(data) {
+      return data.keys().hasAll([
+          'id', 'fromCompanyId', 'toCompanyId', 'fromOwnerUid', 'toOwnerUid',
+          'fromCompanyName', 'toCompanyName', 'fromCity', 'toCity',
+          'score', 'direction', 'introduction', 'matchReasons',
+          'status', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'fromCompanyId', 'toCompanyId', 'fromOwnerUid', 'toOwnerUid',
+          'fromCompanyName', 'toCompanyName', 'fromCity', 'toCity',
+          'score', 'direction', 'introduction', 'matchReasons',
+          'status', 'messages', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.fromCompanyId)
+        && isValidId(data.toCompanyId)
+        && data.fromOwnerUid is string && data.fromOwnerUid.size() >= 1 && data.fromOwnerUid.size() <= 128
+        && data.toOwnerUid is string && data.toOwnerUid.size() >= 1 && data.toOwnerUid.size() <= 128
+        && data.fromCompanyName is string && data.fromCompanyName.size() >= 1 && data.fromCompanyName.size() <= 120
+        && data.toCompanyName is string && data.toCompanyName.size() >= 1 && data.toCompanyName.size() <= 120
+        && data.fromCity is string && data.fromCity.size() >= 1 && data.fromCity.size() <= 80
+        && data.toCity is string && data.toCity.size() >= 1 && data.toCity.size() <= 80
+        && data.score is number && data.score >= 0 && data.score <= 100
+        && data.direction in ['need', 'offer']
+        && data.introduction is string && data.introduction.size() >= 5 && data.introduction.size() <= 2000
+        && data.matchReasons is list && data.matchReasons.size() <= 8
+        && (data.matchReasons.size() == 0 || data.matchReasons[0] is string)
+        && data.status in ['requested', 'in_discussion', 'closed', 'declined']
+        && data.messages is list && data.messages.size() <= 30
+        && (data.messages.size() == 0 || data.messages[0] is map)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSharedContact(data) {
+      return data.keys().hasAll(['uid', 'companyName', 'ownerName', 'contactPhone', 'contactEmail', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'companyName', 'ownerName', 'contactPhone', 'contactEmail', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 120
+        && data.ownerName is string && data.ownerName.size() >= 1 && data.ownerName.size() <= 80
+        && data.contactPhone is string && data.contactPhone.size() <= 25
+        && data.contactEmail is string && data.contactEmail.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNewsletterSubscriber(data) {
+      return data.keys().hasAll(['email', 'createdAt'])
+        && data.keys().hasOnly(['email', 'createdAt'])
+        && isValidEmail(data.email)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidContactMessage(data) {
+      return data.keys().hasAll(['name', 'email', 'company', 'message', 'createdAt'])
+        && data.keys().hasOnly(['name', 'email', 'company', 'message', 'createdAt'])
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && isValidEmail(data.email)
+        && data.company is string && data.company.size() <= 120
+        && data.message is string && data.message.size() >= 5 && data.message.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    // Public companies collection (no private phone/email PII stored here)
+    match /companies/{companyId} {
+      allow get: if isValidId(companyId) && (
+        existing().status == 'active' ||
+        (isSignedIn() && existing().ownerUid == request.auth.uid)
+      );
+
+      allow list: if existing().status == 'active' || (
+        isSignedIn() && existing().ownerUid == request.auth.uid
+      );
+
+      // Create: either 1 real shop per signed-in user (id == uid) OR one-time demo seed before meta/demoSeed exists
+      allow create: if isSignedIn() && isValidId(companyId) && isValidCompany(incoming())
+        && incoming().id == companyId
+        && incoming().ownerUid == request.auth.uid
+        && incoming().status == 'active'
+        && incoming().reportCount == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (companyId == request.auth.uid && incoming().demo == false && incoming().verified == false && incoming().responseRate == 0) ||
+          (incoming().demo == true && !exists(/databases/$(database)/documents/meta/demoSeed))
+        );
+
+      // Update: owner edits their own shop OR signed-in non-owner files an atomic report
+      allow update: if isSignedIn() && isValidId(companyId) && isValidCompany(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerUid == existing().ownerUid
+        && incoming().demo == existing().demo
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action 1: Owner edits own non-demo shop (cannot forge verified, reportCount, or responseRate)
+          (
+            existing().ownerUid == request.auth.uid
+            && existing().demo == false
+            && incoming().verified == existing().verified
+            && incoming().reportCount == existing().reportCount
+            && incoming().responseRate == existing().responseRate
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'name', 'ownerName', 'city', 'state', 'industry', 'size',
+              'description', 'capabilities', 'needs', 'roles', 'minOrderQty',
+              'regionsServed', 'certifications', 'yearsActive', 'registrationNumber',
+              'profileCompleteness', 'status', 'updatedAt'
+            ])
+          )
+          ||
+          // Action 2: Non-owner files a report (atomic with /reports/{companyId}__{uid}; sets pending at 3 reports)
+          (
+            existing().ownerUid != request.auth.uid
+            && incoming().reportCount == existing().reportCount + 1
+            && (
+              (incoming().reportCount >= 3 && incoming().status == 'pending') ||
+              (incoming().reportCount < 3 && incoming().status == existing().status)
+            )
+            && incoming().diff(existing()).affectedKeys().hasOnly(['reportCount', 'status', 'updatedAt'])
+            && existsAfter(/databases/$(database)/documents/reports/$(companyId + '__' + request.auth.uid))
+          )
+        );
+
+      allow delete: if isSignedIn() && isValidId(companyId)
+        && existing().ownerUid == request.auth.uid
+        && existing().demo == false;
+
+      // PII Isolation: private phone & email strictly owner-only
+      match /private/{docId} {
+        allow get: if isSignedIn() && isValidId(companyId) && docId == 'contact'
+          && get(/databases/$(database)/documents/companies/$(companyId)).data.ownerUid == request.auth.uid;
+
+        allow create, update: if isSignedIn() && isValidId(companyId) && docId == 'contact'
+          && isValidPrivateContact(incoming())
+          && incoming().ownerUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && getAfter(/databases/$(database)/documents/companies/$(companyId)).data.ownerUid == request.auth.uid;
+
+        allow delete: if isSignedIn() && isValidId(companyId) && docId == 'contact'
+          && get(/databases/$(database)/documents/companies/$(companyId)).data.ownerUid == request.auth.uid;
+      }
+    }
+
+    // User account profiles: strictly owner-only (prevents user email scraping)
+    match /users/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && uid == request.auth.uid;
+
+      allow create: if isSignedIn() && isValidId(uid) && uid == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time;
+
+      allow update: if isSignedIn() && isValidId(uid) && uid == request.auth.uid
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'companyId']);
+    }
+
+    // Top-level reports collection: keyed by {companyId}__{reporterUid} (one report per user per company)
+    match /reports/{reportId} {
+      allow get: if isSignedIn() && isValidId(reportId)
+        && (resource == null || existing().reporterUid == request.auth.uid);
+
+      allow create: if isSignedIn() && isValidId(reportId)
+        && isValidReport(incoming())
+        && incoming().reporterUid == request.auth.uid
+        && reportId == (incoming().companyId + '__' + request.auth.uid)
+        && incoming().createdAt == request.time
+        && exists(/databases/$(database)/documents/companies/$(incoming().companyId))
+        && get(/databases/$(database)/documents/companies/$(incoming().companyId)).data.ownerUid != request.auth.uid
+        && !exists(/databases/$(database)/documents/reports/$(reportId));
+    }
+
+    // Connection requests: only the two participating company owners can read or update
+    match /connectionRequests/{requestId} {
+      allow get: if isSignedIn() && isValidId(requestId) && (
+        existing().fromOwnerUid == request.auth.uid ||
+        existing().toOwnerUid == request.auth.uid
+      );
+
+      allow list: if isSignedIn() && (
+        existing().fromOwnerUid == request.auth.uid ||
+        existing().toOwnerUid == request.auth.uid
+      );
+
+      allow create: if isSignedIn() && isValidId(requestId)
+        && isValidConnectionRequest(incoming())
+        && incoming().id == requestId
+        && incoming().fromOwnerUid == request.auth.uid
+        && incoming().status == 'requested'
+        && incoming().messages.size() == 0
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && exists(/databases/$(database)/documents/companies/$(incoming().fromCompanyId))
+        && exists(/databases/$(database)/documents/companies/$(incoming().toCompanyId))
+        && get(/databases/$(database)/documents/companies/$(incoming().fromCompanyId)).data.ownerUid == request.auth.uid
+        && get(/databases/$(database)/documents/companies/$(incoming().toCompanyId)).data.ownerUid == incoming().toOwnerUid;
+
+      allow update: if isSignedIn() && isValidId(requestId)
+        && isValidConnectionRequest(incoming())
+        && incoming().id == existing().id
+        && incoming().fromCompanyId == existing().fromCompanyId
+        && incoming().toCompanyId == existing().toCompanyId
+        && incoming().fromOwnerUid == existing().fromOwnerUid
+        && incoming().toOwnerUid == existing().toOwnerUid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && !(existing().status in ['closed', 'declined'])
+        && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'messages', 'updatedAt'])
+        && (
+          (
+            existing().toOwnerUid == request.auth.uid
+            && incoming().status in ['requested', 'in_discussion', 'closed', 'declined']
+          )
+          ||
+          (
+            existing().fromOwnerUid == request.auth.uid
+            && (
+              incoming().status == existing().status ||
+              (existing().status == 'in_discussion' && incoming().status == 'closed')
+            )
+          )
+        );
+    }
+
+    // Contact exchange subcollection: unlocked only after receiver accepts (in_discussion or closed)
+    match /connectionRequests/{requestId}/sharedContacts/{contactUid} {
+      allow get, list: if isSignedIn() && isValidId(requestId)
+        && get(/databases/$(database)/documents/connectionRequests/$(requestId)).data.status in ['in_discussion', 'closed']
+        && (
+          get(/databases/$(database)/documents/connectionRequests/$(requestId)).data.fromOwnerUid == request.auth.uid ||
+          get(/databases/$(database)/documents/connectionRequests/$(requestId)).data.toOwnerUid == request.auth.uid
+        );
+
+      allow create, update: if isSignedIn() && isValidId(requestId) && isValidId(contactUid)
+        && contactUid == request.auth.uid
+        && isValidSharedContact(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().updatedAt == request.time
+        && getAfter(/databases/$(database)/documents/connectionRequests/$(requestId)).data.status in ['in_discussion', 'closed']
+        && (
+          getAfter(/databases/$(database)/documents/connectionRequests/$(requestId)).data.fromOwnerUid == request.auth.uid ||
+          getAfter(/databases/$(database)/documents/connectionRequests/$(requestId)).data.toOwnerUid == request.auth.uid
+        );
+    }
+
+    // Newsletter subscribers: public create-only (deterministic email hash ID blocks duplicates; zero PII read/list)
+    match /newsletterSubscribers/{subscriberId} {
+      allow create: if isValidId(subscriberId)
+        && isValidNewsletterSubscriber(incoming())
+        && incoming().createdAt == request.time;
+    }
+
+    // Contact & problem-report submissions (create-only; no public read/list)
+    match /contactMessages/{messageId} {
+      allow create: if isValidId(messageId)
+        && isValidContactMessage(incoming())
+        && incoming().createdAt == request.time;
+    }
+
+    // One-time demo seed sentinel
+    match /meta/{docId} {
+      allow get: if docId == 'demoSeed';
+      allow create: if isSignedIn() && docId == 'demoSeed'
+        && !exists(/databases/$(database)/documents/meta/demoSeed)
+        && incoming().keys().hasAll(['seededBy', 'count', 'seededAt'])
+        && incoming().keys().hasOnly(['seededBy', 'count', 'seededAt'])
+        && incoming().seededBy == request.auth.uid
+        && incoming().count == 120
+        && incoming().seededAt == request.time;
+    }
+  }
+}

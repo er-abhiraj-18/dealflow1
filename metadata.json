@@ -1,0 +1,6 @@
+{
+  "name": "DealFlow",
+  "description": "AI-powered B2B partner matching marketplace for Indian SMEs. Describe what you need and offer in plain language to get ranked, explained matches.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
